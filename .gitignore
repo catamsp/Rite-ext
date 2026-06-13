@@ -1,0 +1,14 @@
+# System files
+.idea/
+.DS_Store
+Thumbs.db
+
+# Extension local data
+Local Extension Settings/
+*.log
+*.ldb
+*.tmp
+
+# Credentials
+.env
+auth.json

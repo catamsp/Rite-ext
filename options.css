@@ -1,0 +1,379 @@
+body {
+  margin: 0;
+  background-color: #0c0c0e;
+  color: #e4e4e7;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.dashboard {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  height: 100vh;
+}
+
+.sidebar {
+  background: #141416;
+  border-right: 1px solid #27272a;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 48px;
+}
+
+.logo {
+  width: 36px;
+  height: 36px;
+}
+
+h1 {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.nav {
+  flex: 1;
+}
+
+.nav-item {
+  display: block;
+  padding: 12px 16px;
+  border-radius: 8px;
+  color: #a1a1aa;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 4px;
+  transition: all 0.2s;
+}
+
+.nav-item:hover, .nav-item.active {
+  background: #27272a;
+  color: #fff;
+}
+
+.content {
+  padding: 48px 64px;
+  overflow-y: auto;
+}
+
+.card {
+  background: #1c1c1e;
+  border-radius: 16px;
+  padding: 32px;
+  margin-bottom: 32px;
+  border: 1px solid #27272a;
+}
+
+h2 {
+  font-size: 20px;
+  margin-top: 0;
+  margin-bottom: 24px;
+}
+
+.section {
+  margin-bottom: 24px;
+}
+
+.label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.description {
+  font-size: 13px;
+  color: #a1a1aa;
+  margin-bottom: 12px;
+}
+
+.select, .input {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #0c0c0e;
+  border: 1px solid #27272a;
+  color: #fff;
+  font-size: 14px;
+  outline: none;
+}
+
+textarea.input {
+  min-height: 80px;
+  resize: vertical;
+}
+
+.slider {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.btn {
+  padding: 12px 24px;
+  border-radius: 8px;
+  border: 1px solid #27272a;
+  background: #27272a;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.btn.primary {
+  background: #fff;
+  color: #000;
+  border: none;
+}
+
+.btn-group {
+  display: flex;
+  gap: 12px;
+}
+
+.cmd-list {
+  margin-bottom: 24px;
+}
+
+.cmd-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: #0c0c0e;
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+
+.cmd-trigger {
+  font-weight: 700;
+  color: #fff;
+  min-width: 80px;
+  background: #27272a;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-family: monospace;
+}
+
+.cmd-type-badge {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #3f3f46;
+  color: #d4d4d8;
+}
+
+.cmd-item.builtin .cmd-type-badge {
+  background: #1e1b4b;
+  color: #a5b4fc;
+}
+
+.cmd-prompt {
+  flex: 1;
+  color: #a1a1aa;
+  font-size: 13px;
+}
+
+.cmd-delete {
+  color: #ef4444;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+
+.add-command-form {
+  display: grid;
+  gap: 12px;
+}
+
+.hidden { display: none; }
+
+/* Smart Key Manager Styles */
+.key-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.input-row {
+  display: flex;
+  gap: 12px;
+}
+
+.input-with-feedback {
+  display: flex;
+  gap: 12px;
+}
+
+.input-with-feedback .input {
+  flex: 1;
+}
+
+.validation-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin-top: 4px;
+  min-height: 20px;
+}
+
+.status-spinner { 
+  width: 14px; 
+  height: 14px; 
+  border: 2px solid #fff; 
+  border-top-color: transparent; 
+  border-radius: 50%;
+  animation: riteSpin 0.6s linear infinite; 
+}
+
+@keyframes riteSpin { to { transform: rotate(360deg); } }
+
+.vault {
+  margin-top: 24px;
+  border-top: 1px solid #27272a;
+  padding-top: 24px;
+}
+
+.vault-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.vault-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #a1a1aa;
+}
+
+.vault-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: #0c0c0e;
+  border-radius: 12px;
+  margin-bottom: 8px;
+  border: 1px solid #27272a;
+  transition: border-color 0.2s;
+}
+
+.vault-item.active {
+  border-color: #3f3f46;
+  background: #141416;
+}
+
+.vault-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.vault-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vault-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.provider-badge {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #27272a;
+}
+
+.badge-gemini { background: #1e3a8a; color: #93c5fd; }
+.badge-groq { background: #312e81; color: #c7d2fe; }
+.badge-custom { background: #374151; color: #d1d5db; }
+
+.key-masked {
+  font-family: monospace;
+  font-size: 11px;
+  color: #52525b;
+}
+
+.vault-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.status-dot-large {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #27272a;
+  flex-shrink: 0;
+}
+
+.status-dot-large.status-working { 
+  background: #10b981; 
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.5); 
+}
+.status-dot-large.status-limited { 
+  background: #f59e0b; 
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.5); 
+}
+.status-dot-large.status-expired { 
+  background: #ef4444; 
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.5); 
+}
+.status-dot-large.status-disabled { 
+  background: #3f3f46; 
+}
+
+.status-text {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+.status-working { color: #10b981; background: rgba(16, 185, 129, 0.1); }
+.status-expired { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+.status-limited { color: #f59e0b; background: rgba(245, 158, 11, 0.1); }
+.status-disabled { color: #71717a; background: rgba(113, 113, 122, 0.1); }
+.status-unknown { color: #a1a1aa; background: rgba(161, 161, 170, 0.1); }
+
+.action-btn {
+  background: transparent;
+  border: none;
+  color: #71717a;
+  cursor: pointer;
+  font-size: 12px;
+  transition: color 0.2s;
+}
+
+.action-btn:hover { color: #fff; }
+.action-btn.delete:hover { color: #ef4444; }
+
+.footer {
+  margin-top: auto;
+  font-size: 12px;
+  color: #52525b;
+  display: flex;
+  justify-content: space-between;
+}
+
+.footer a { color: inherit; text-decoration: none; }

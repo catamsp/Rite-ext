@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rite Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="dashboard">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="Rite" class="logo">
+        <h1>Rite</h1>
+      </div>
+      <nav class="nav">
+        <a href="#ai" class="nav-item active">AI & Models</a>
+        <a href="#general" class="nav-item">General</a>
+        <a href="#commands" class="nav-item">Custom Commands</a>
+        <a href="#backup" class="nav-item">Backup & Sync</a>
+      </nav>
+      <div class="footer">
+        <span>v2.0.6.1</span>
+        <a href="https://github.com/catamsp/Rite" target="_blank">GitHub</a>
+      </div>
+    </aside>
+
+    <main class="content">
+      <section id="ai" class="card">
+        <h2>AI & Smart Keys</h2>
+        <p class="description">Paste any API key (Gemini, Groq, or Custom) to securely store it in your vault.</p>
+        
+        <div class="key-manager">
+          <div class="input-with-feedback">
+            <input type="password" id="smart-api-key" class="input" placeholder="Paste your API key here (Gemini, Groq, or Other)...">
+            <button id="save-key-btn" class="btn primary">Verify & Save</button>
+          </div>
+          <div id="validation-status" class="validation-status"></div>
+        </div>
+
+        <div class="vault">
+          <div class="vault-header">
+            <div class="vault-title">Your Key Vault</div>
+            <button id="refresh-vault-btn" class="action-btn" style="font-weight: 600; color: #10b981;">↻ Refresh All</button>
+          </div>
+          <div id="key-vault-list">
+            <!-- Keys will be rendered here -->
+          </div>
+        </div>
+
+        <h2 style="margin-top: 48px;">Active Model Settings</h2>
+        <div class="section">
+          <label class="label">Active Provider</label>
+          <select id="provider" class="select"></select>
+        </div>
+
+        <div id="dynamic-model-sections">
+          <div class="section">
+            <label class="label">Text & Grammar Model</label>
+            <select id="model-text" class="select dynamic-model-select"></select>
+          </div>
+          <div class="section">
+            <label class="label">Vision & Screenshot Model</label>
+            <select id="model-vision" class="select dynamic-model-select"></select>
+          </div>
+          <div class="section">
+            <label class="label">Coding & Logic Model</label>
+            <select id="model-coding" class="select dynamic-model-select"></select>
+          </div>
+        </div>
+
+        <div id="custom-section" class="section hidden">
+          <label class="label">Endpoint</label>
+          <input type="text" id="custom-endpoint" class="input" placeholder="https://api.example.com/v1">
+        </div>
+
+        <div class="section">
+          <div class="label-row">
+            <label class="label">Creativity (Temperature)</label>
+            <span id="creativity-value" class="label-value">0.5</span>
+          </div>
+          <input type="range" id="creativity" class="slider" min="0" max="2" step="0.1" value="0.5">
+        </div>
+      </section>
+
+      <section id="general" class="card">
+        <h2>General Settings</h2>
+        
+        <div class="section">
+          <label class="label">Trigger Symbols</label>
+          <p class="description">Customize the symbols that trigger each mode. <br><span style="color: #f59e0b;">⚠ Warning: Custom symbols may conflict with some websites.</span></p>
+          
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 20px;">
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <span style="font-size: 13px; font-weight: 600; color: #a1a1aa;">Replace Mode</span>
+              <select id="prefix-replace" class="select">
+                <option value="?">? (Default)</option>
+                <option value="/">/</option>
+                <option value=":">:</option>
+                <option value="#">#</option>
+                <option value="@">@</option>
+              </select>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <span style="font-size: 13px; font-weight: 600; color: #a1a1aa;">Append Mode</span>
+              <select id="prefix-append" class="select">
+                <option value="!">! (Default)</option>
+                <option value="!!">!!</option>
+                <option value=">>">>></option>
+                <option value="+">+</option>
+              </select>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <span style="font-size: 13px; font-weight: 600; color: #a1a1aa;">Prepend Mode</span>
+              <select id="prefix-prepend" class="select">
+                <option value="+">+ (Default)</option>
+                <option value="++">++</option>
+                <option value="<<"><<</option>
+                <option value="^">^</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="commands" class="card">
+        <h2>Built-in Commands</h2>
+        <p class="description">Standard triggers available out of the box. These cannot be deleted.</p>
+        <div id="builtin-commands-list" class="cmd-list"></div>
+      </section>
+
+      <section id="custom-commands" class="card">
+        <h2>Custom Commands</h2>
+        <p class="description">Add your own AI prompts with custom triggers.</p>
+        
+        <div class="add-cmd section">
+          <input type="text" id="new-cmd-trigger" class="input" placeholder="trigger (e.g. email)">
+          <textarea id="new-cmd-prompt" class="input" placeholder="Your AI instructions..." rows="3"></textarea>
+          <button id="add-cmd-btn" class="btn primary">Add Command</button>
+        </div>
+
+        <div id="custom-commands-list" class="cmd-list"></div>
+      </section>
+
+      <section id="backup" class="card">
+        <h2>Backup & Sync</h2>
+        <p class="description">Export your custom commands and prefix settings.</p>
+        <div class="btn-group">
+          <button id="export-btn" class="btn">Export Configuration</button>
+          <button id="import-btn" class="btn">Import Configuration</button>
+          <input type="file" id="import-file" accept=".json" style="display:none">
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="lib/utils.js"></script>
+  <script src="lib/api-clients.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

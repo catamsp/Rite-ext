@@ -1,0 +1,75 @@
+{
+  "manifest_version": 3,
+  "name": "Rite",
+  "version": "2.0.6.1",
+  "description": "System-wide text utility — type a trigger in any text field and transform with AI",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "contextMenus",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.groq.com/*",
+    "https://api.openai.com/*",
+    "https://api.cerebras.ai/*",
+    "https://openrouter.ai/*",
+    "https://api.mistral.ai/*",
+    "https://models.inference.ai.azure.com/*",
+    "https://integrate.api.nvidia.com/*",
+    "https://api-inference.huggingface.co/*",
+    "https://api.cohere.ai/*",
+    "https://open.bigmodel.cn/*",
+    "https://api.opencodezen.com/*",
+    "https://api.ollama.com/*",
+    "https://text.pollinations.ai/*",
+    "https://api.kilogateway.io/*",
+    "https://api.llm7.com/*",
+    "https://api.ovh.com/*",
+    "https://*/v1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["lib/utils.js", "lib/commands.js", "lib/local.js", "lib/screen-context.js", "lib/screenshot.js", "lib/ghost-text.js", "content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content-main.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "quick-input": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+F"
+      },
+      "description": "Open Rite quick input"
+    }
+  }
+}
