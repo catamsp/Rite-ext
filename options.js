@@ -31,20 +31,12 @@ const BUILTIN_LOCAL = [
 
 document.addEventListener("DOMContentLoaded", async () => {
   // UI Elements
-  const providerEl = document.getElementById("provider");
-  const customSection = document.getElementById("custom-section");
-  const customEndpointEl = document.getElementById("custom-endpoint");
-  
   const smartKeyInput = document.getElementById("smart-api-key");
   const saveKeyBtn = document.getElementById("save-key-btn");
   const validationStatus = document.getElementById("validation-status");
   const vaultList = document.getElementById("key-vault-list");
   const refreshVaultBtn = document.getElementById("refresh-vault-btn");
   
-  const modelTextEl = document.getElementById("model-text");
-  const modelVisionEl = document.getElementById("model-vision");
-  const modelCodingEl = document.getElementById("model-coding");
-
   const creativityEl = document.getElementById("creativity");
   const creativityValueEl = document.getElementById("creativity-value");
   
@@ -57,10 +49,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   const importBtn = document.getElementById("import-btn");
   const importFile = document.getElementById("import-file");
 
+  // Modal elements
+  const modalEl = document.getElementById("model-modal");
+  const modalTitle = document.getElementById("modal-title");
+  const modalRows = document.getElementById("modal-rows");
+  const modalAddRow = document.getElementById("modal-add-row");
+  const modalDone = document.getElementById("modal-done");
+  const modalClose = document.getElementById("modal-close");
+
   // Load settings
   const settings = await chrome.storage.local.get([
-    "provider", "customEndpoint", "temperature", "vaultSalt",
-    "selectedModels", "prefixReplace", "prefixAppend", "prefixPrepend"
+    "temperature", "vaultSalt", "categoryModels",
+    "prefixReplace", "prefixAppend", "prefixPrepend"
   ]);
 
   let vaultSalt = settings.vaultSalt;
@@ -70,9 +70,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     await chrome.storage.local.set({ vaultSalt });
   }
 
-  if (providerEl) providerEl.value = settings.provider || "gemini_api";
-  if (customEndpointEl) customEndpointEl.value = settings.customEndpoint || "";
-  
   if (creativityEl) {
     creativityEl.value = settings.temperature ?? 0.5;
     creativityValueEl.textContent = String(settings.temperature ?? 0.5);
@@ -82,9 +79,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (prefixAppendEl) prefixAppendEl.value = settings.prefixAppend || "!";
   if (prefixPrependEl) prefixPrependEl.value = settings.prefixPrepend || "+";
 
-  updateProviderSections(providerEl.value);
   renderVault();
-  syncModels(); 
+  initCategoryViews(); 
 
   // Smart Key Manager Logic
   async function renderVault() {
@@ -92,50 +88,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const result = await chrome.storage.local.get("apiKeysVault");
     const vault = result.apiKeysVault || [];
     vaultList.innerHTML = "";
-    
-    // Check for presence of public/anonymous gateways
-    const publicProviders = ["pollinations", "kilo", "llm7", "ovh"];
-    const hasPublic = vault.some(k => k.id.startsWith("public-"));
-    
-    if (!hasPublic) {
-      const publicBtn = document.createElement("button");
-      publicBtn.className = "btn primary";
-      publicBtn.style.width = "100%";
-      publicBtn.style.marginBottom = "16px";
-      publicBtn.textContent = "✨ Enable Free Public Gateways (No Key Needed)";
-      publicBtn.onclick = async () => {
-        const newKeys = publicProviders.map(p => ({
-          id: `public-${p}`,
-          provider: p,
-          key: "",
-          enabled: true,
-          status: "WORKING"
-        }));
-        const currentVault = (await chrome.storage.local.get("apiKeysVault")).apiKeysVault || [];
-        await chrome.storage.local.set({ apiKeysVault: [...currentVault, ...newKeys] });
-        renderVault();
-        syncModels();
-      };
-      vaultList.appendChild(publicBtn);
-    } else {
-      const revertBtn = document.createElement("button");
-      revertBtn.className = "btn";
-      revertBtn.style.width = "100%";
-      revertBtn.style.marginBottom = "16px";
-      revertBtn.style.borderColor = "#ef4444";
-      revertBtn.style.color = "#ef4444";
-      revertBtn.textContent = "🗑 Remove All Public Gateways";
-      revertBtn.onclick = async () => {
-        const currentVault = (await chrome.storage.local.get("apiKeysVault")).apiKeysVault || [];
-        const filteredVault = currentVault.filter(k => !k.id.startsWith("public-"));
-        await chrome.storage.local.set({ apiKeysVault: filteredVault });
-        renderVault();
-        syncModels();
-      };
-      vaultList.appendChild(revertBtn);
-    }
 
-    if (vault.length === 0 && !hasPublic) {
+    if (vault.length === 0) {
       const emptyMsg = document.createElement("p");
       emptyMsg.className = "description";
       emptyMsg.style.fontStyle = "italic";
@@ -145,20 +99,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    const availableEntries = [];
-    vault.forEach(k => {
-      const type = k.id.startsWith("public-") ? "_public" : "_api";
-      const key = k.provider + type;
-      if (!availableEntries.includes(key)) availableEntries.push(key);
-    });
-    updateProviderDropdown(availableEntries);
-
     vault.forEach(item => {
-      const decrypted = item.key ? decrypt(item.key, vaultSalt) : "Public Access";
-      const masked = item.key 
-        ? (decrypted.length > 8 ? decrypted.slice(0, 4) + "..." + decrypted.slice(-4) : "****")
-        : "No Key Required";
-      
+      const decrypted = decrypt(item.key, vaultSalt);
+      const masked = decrypted.length > 8 ? decrypted.slice(0, 4) + "..." + decrypted.slice(-4) : "****";
+
       const el = document.createElement("div");
       let lightClass = "status-unknown";
       let effectiveStatus = item.status || "WORKING";
@@ -175,17 +119,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       let badgeLabel = item.provider;
       if (item.provider === "custom") badgeLabel = "Other";
-      
-      const labels = { 
-        "gemini": "Gemini", "groq": "Groq", "cerebras": "Cerebras", "openai": "OpenAI", 
+
+      const labels = {
+        "gemini": "Gemini", "groq": "Groq", "cerebras": "Cerebras", "openai": "OpenAI",
         "openrouter": "OpenRouter", "mistral": "Mistral", "github": "GitHub Models",
         "nvidia": "NVIDIA NIM", "huggingface": "HuggingFace", "cohere": "Cohere",
-        "zhipu": "Zhipu AI", "opencodezen": "OpenCode Zen", "ollama": "Ollama Cloud",
-        "pollinations": "Pollinations", "kilo": "Kilo Gateway", "llm7": "LLM7", "ovh": "OVH AI"
+        "zhipu": "Zhipu AI", "opencodezen": "OpenCode Zen", "ollama": "Ollama Cloud"
       };
-      let displayLabel = labels[item.provider] || (item.provider.charAt(0).toUpperCase() + item.provider.slice(1));
-      if (item.id.startsWith("public-")) displayLabel += " (Public)";
-      else displayLabel += " (API)";
+      let displayLabel = (labels[item.provider] || item.provider.charAt(0).toUpperCase() + item.provider.slice(1)) + " (API)";
 
       el.className = `vault-item ${item.enabled !== false ? 'active' : ''}`;
       el.innerHTML = `
@@ -208,7 +149,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <button class="action-btn delete" data-id="${item.id}">Delete</button>
         </div>
       `;
-      
+
       el.querySelector(".toggle-enable").addEventListener("click", async () => {
         const res = await chrome.storage.local.get("apiKeysVault");
         const newVault = (res.apiKeysVault || []).map(k => {
@@ -217,7 +158,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
         await chrome.storage.local.set({ apiKeysVault: newVault });
         renderVault();
-        syncModels();
+        initCategoryViews();
       });
 
       const resBtn = el.querySelector(".reset");
@@ -230,7 +171,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           });
           await chrome.storage.local.set({ apiKeysVault: newVault });
           renderVault();
-          syncModels();
+          initCategoryViews();
         });
       }
 
@@ -240,121 +181,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         const newVault = (res.apiKeysVault || []).filter(k => k.id !== item.id);
         await chrome.storage.local.set({ apiKeysVault: newVault });
         renderVault();
-        syncModels();
+        initCategoryViews();
       });
-      
+
       vaultList.appendChild(el);
     });
   }
-
-  function updateProviderDropdown(availableEntries) {
-    if (!providerEl) return;
-    const currentVal = providerEl.value;
-    providerEl.innerHTML = "";
-    
-    if (availableEntries.length === 0) {
-      providerEl.innerHTML = `<option value="">Add a key first...</option>`;
-      return;
-    }
-
-    const labels = { 
-      "gemini": "Gemini", "groq": "Groq", "cerebras": "Cerebras", "openai": "OpenAI", 
-      "openrouter": "OpenRouter", "mistral": "Mistral AI", "github": "GitHub Models",
-      "nvidia": "NVIDIA NIM", "huggingface": "HuggingFace", "cohere": "Cohere",
-      "zhipu": "Zhipu (BigModel)", "opencodezen": "OpenCode Zen", "ollama": "Ollama Cloud",
-      "pollinations": "Pollinations", "kilo": "Kilo Gateway", "llm7": "LLM7", "ovh": "OVH AI"
-    };
-
-    availableEntries.forEach(entry => {
-      const [p, type] = entry.split('_');
-      const opt = document.createElement("option");
-      opt.value = entry;
-      const baseLabel = labels[p] || (p.charAt(0).toUpperCase() + p.slice(1));
-      opt.textContent = `${baseLabel} (${type === 'public' ? 'Public' : 'API'})`;
-      providerEl.appendChild(opt);
-    });
-
-    if (availableEntries.includes(currentVal)) {
-      providerEl.value = currentVal;
-    } else {
-      providerEl.value = availableEntries[0];
-      save("provider", providerEl.value);
-      updateProviderSections(providerEl.value);
-    }
-  }
-
-  async function syncModels() {
-    const virtualProvider = providerEl.value;
-    if (!virtualProvider) return;
-
-    const [provider, type] = virtualProvider.split('_');
-    const isPublic = (type === 'public');
-
-    const res = await chrome.storage.local.get(["apiKeysVault", "customEndpoint", "selectedModels"]);
-    const vault = res.apiKeysVault || [];
-    
-    const activeKeyEntry = vault.find(k => 
-      k.provider === provider && 
-      k.enabled !== false && 
-      k.status === "WORKING" &&
-      (isPublic ? k.id.startsWith("public-") : !k.id.startsWith("public-"))
-    );
-    
-    if (!activeKeyEntry) {
-      [modelTextEl, modelVisionEl, modelCodingEl].forEach(el => {
-        if (el) el.innerHTML = `<option value="">No healthy key found</option>`;
-      });
-      return;
-    }
-
-    const decryptedKey = activeKeyEntry.key ? decrypt(activeKeyEntry.key, vaultSalt) : "";
-    const models = await fetchModels(decryptedKey, provider, res.customEndpoint || "");
-    
-    renderModelDropdowns(models, res.selectedModels?.[virtualProvider] || {});
-  }
-
-  function renderModelDropdowns(models, saved) {
-    [modelTextEl, modelVisionEl, modelCodingEl].forEach((el, index) => {
-      if (!el) return;
-      el.innerHTML = "";
-      
-      if (models.length === 0) {
-        el.innerHTML = `<option value="">No models found for this key</option>`;
-        return;
-      }
-
-      models.forEach(m => {
-        const opt = document.createElement("option");
-        opt.value = m.id;
-        opt.textContent = m.name;
-        el.appendChild(opt);
-      });
-
-      const categories = ['text', 'vision', 'coding'];
-      const key = categories[index];
-      if (saved[key] && models.some(m => m.id === saved[key])) {
-        el.value = saved[key];
-      }
-    });
-  }
-
-  async function saveSelectedModels() {
-    const virtualProvider = providerEl.value;
-    if (!virtualProvider) return;
-    
-    const res = await chrome.storage.local.get("selectedModels");
-    const selected = res.selectedModels || {};
-    selected[virtualProvider] = {
-      text: modelTextEl.value,
-      vision: modelVisionEl.value,
-      coding: modelCodingEl.value
-    };
-    await chrome.storage.local.set({ selectedModels: selected });
-  }
-
-  [modelTextEl, modelVisionEl, modelCodingEl].forEach(el => {
-    if (el) el.addEventListener("change", saveSelectedModels);
-  });
 
   if (saveKeyBtn) {
     saveKeyBtn.addEventListener("click", async () => {
@@ -375,7 +207,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       else if (rawKey.startsWith("cz-")) provider = "opencodezen";
       else if (rawKey.startsWith("kilo-") || rawKey.startsWith("eyJ")) provider = "kilo";
 
-      const isValid = await validateApiKey(rawKey, provider, customEndpointEl ? customEndpointEl.value : "");
+      const ep = await chrome.storage.local.get("customEndpoint");
+      const isValid = await validateApiKey(rawKey, provider, ep.customEndpoint || "");
       if (isValid) {
         const encrypted = crypt(rawKey, vaultSalt);
         const res = await chrome.storage.local.get("apiKeysVault");
@@ -385,7 +218,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         validationStatus.innerHTML = `<span style="color:#10b981">✓ Key Added!</span>`;
         smartKeyInput.value = "";
         renderVault();
-        syncModels();
+        initCategoryViews();
         setTimeout(() => { if (validationStatus) validationStatus.innerHTML = ""; }, 3000);
       } else {
         validationStatus.innerHTML = `<span style="color:#ef4444">✗ Invalid key.</span>`;
@@ -398,25 +231,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     refreshVaultBtn.addEventListener("click", async () => {
       refreshVaultBtn.disabled = true;
       refreshVaultBtn.textContent = "↻ Checking...";
-      await syncModels();
+      await initCategoryViews();
       renderVault();
       refreshVaultBtn.disabled = false;
       refreshVaultBtn.textContent = "↻ Refresh All";
     });
   }
-
-  if (providerEl) {
-    providerEl.addEventListener("change", () => {
-      updateProviderSections(providerEl.value);
-      save("provider", providerEl.value);
-      syncModels();
-    });
-  }
-
-  if (customEndpointEl) customEndpointEl.addEventListener("input", () => {
-    save("customEndpoint", customEndpointEl.value);
-    syncModels();
-  });
 
   if (creativityEl) {
     creativityEl.addEventListener("input", () => {
@@ -431,10 +251,396 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (prefixAppendEl) prefixAppendEl.addEventListener("change", () => save("prefixAppend", prefixAppendEl.value));
   if (prefixPrependEl) prefixPrependEl.addEventListener("change", () => save("prefixPrepend", prefixPrependEl.value));
 
-  function updateProviderSections(virtualProvider) {
-    const [p] = virtualProvider.split('_');
-    if (customSection) customSection.classList.toggle("hidden", p !== "custom");
+  // ---- Category Model Configuration ----
+
+  const CATEGORY_DEFS = [
+    { key: "text",           title: "Text Generation",          desc: "Writing, rewriting, grammar, summarization, translation, and image analysis" },
+    { key: "image",          title: "Image Generation",         desc: "Generate images from text descriptions (Imagen)" },
+    { key: "video",          title: "Video Generation",         desc: "Generate videos from text descriptions (Veo)" },
+    { key: "coding",         title: "Coding & Logic",           desc: "Code generation, debugging, and logical reasoning" },
+    { key: "deep-research",  title: "Deep Research",            desc: "In-depth research, complex analysis, and multi-step reasoning" }
+  ];
+
+  let activeCategory = null;
+
+  async function initCategoryViews() {
+    const container = document.getElementById("category-container");
+    if (!container) return;
+    const res = await chrome.storage.local.get("categoryModels");
+    const categoryModels = res.categoryModels || {};
+
+    container.innerHTML = "";
+
+    for (const cat of CATEGORY_DEFS) {
+      const chain = categoryModels[cat.key] || [];
+      const card = document.createElement("div");
+      card.className = "category-card";
+
+      let chainHtml = "";
+      if (chain.length === 0) {
+        chainHtml = '<span class="chain-item" style="color:#52525b">Not configured</span>';
+      } else {
+        chainHtml = chain.map((entry, i) => {
+          const pLabel = providerLabel(entry.provider);
+          return `<span class="chain-item">${i + 1}. <span class="provider-tag">${pLabel}</span> <span class="arrow">→</span> ${entry.model || "?"}</span>`;
+        }).join("");
+      }
+
+      card.innerHTML = `
+        <div class="category-header">
+          <span class="category-title">${cat.title}</span>
+          <button class="category-edit-btn" data-category="${cat.key}">Edit</button>
+        </div>
+        <p class="category-desc">${cat.desc}</p>
+        <div class="category-chain">${chainHtml}</div>
+      `;
+
+      card.querySelector(".category-edit-btn").addEventListener("click", () => {
+        openModal(cat);
+      });
+
+      container.appendChild(card);
+    }
   }
+
+  function providerLabel(virtualProvider) {
+    if (!virtualProvider) return "?";
+    const [p] = virtualProvider.split("_");
+    const labels = {
+      "gemini": "Gemini", "groq": "Groq", "cerebras": "Cerebras", "openai": "OpenAI",
+      "openrouter": "OpenRouter", "mistral": "Mistral AI", "github": "GitHub Models",
+      "nvidia": "NVIDIA NIM", "huggingface": "HuggingFace", "cohere": "Cohere",
+      "zhipu": "Zhipu (BigModel)", "opencodezen": "OpenCode Zen", "ollama": "Ollama Cloud"
+    };
+    return labels[p] || p.charAt(0).toUpperCase() + p.slice(1);
+  }
+
+  async function openModal(cat) {
+    activeCategory = cat.key;
+    modalTitle.textContent = `Configure ${cat.title}`;
+    modalRows.innerHTML = "";
+
+    const res = await chrome.storage.local.get("categoryModels");
+    const chain = (res.categoryModels || {})[cat.key] || [];
+
+    if (chain.length === 0) {
+      addModalRow(null, null);
+    } else {
+      chain.forEach(entry => addModalRow(entry.provider, entry.model));
+    }
+
+    modalEl.classList.remove("hidden");
+  }
+
+  function closeModal() {
+    modalEl.classList.add("hidden");
+    activeCategory = null;
+  }
+
+  async function addModalRow(providerVal, modelVal) {
+    const row = document.createElement("div");
+    row.className = "modal-row";
+    row.draggable = false;
+    row.innerHTML = `
+      <span class="drag-handle" draggable="true">&#8942;&#8942;</span>
+      <div class="custom-dropdown">
+        <button class="custom-dropdown-trigger select" type="button">
+          <span class="selected-text">-- Select Provider --</span>
+          <span class="dropdown-arrow">&#9660;</span>
+        </button>
+        <div class="custom-dropdown-panel hidden"></div>
+        <select class="provider-select-hidden" style="display:none"></select>
+      </div>
+      <select class="select model-select"><option value="">Select a provider first</option></select>
+      <button class="modal-row-delete">&times;</button>
+    `;
+
+    const customDropdown = row.querySelector(".custom-dropdown");
+    const trigger = customDropdown.querySelector(".custom-dropdown-trigger");
+    const hiddenSelect = customDropdown.querySelector(".provider-select-hidden");
+    const modelSelect = row.querySelector(".model-select");
+
+    await populateProviderDropdown(customDropdown);
+
+    if (providerVal) {
+      const opt = hiddenSelect.querySelector(`option[value="${providerVal}"]`);
+      if (opt) {
+        hiddenSelect.value = providerVal;
+        updateTriggerFromHidden(trigger, hiddenSelect);
+        populateModelOptions(modelSelect, providerVal, modelVal);
+      }
+    }
+
+    row.querySelector(".modal-row-delete").addEventListener("click", () => {
+      if (modalRows.children.length > 1) {
+        row.remove();
+      }
+    });
+
+    const handle = row.querySelector(".drag-handle");
+    let dragIndex = -1;
+
+    handle.addEventListener("dragstart", (e) => {
+      e.stopPropagation();
+      dragIndex = Array.from(modalRows.children).indexOf(row);
+      row.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", String(dragIndex));
+    });
+
+    handle.addEventListener("dragend", () => {
+      row.classList.remove("dragging");
+      modalRows.querySelectorAll(".drag-over").forEach(el => el.classList.remove("drag-over"));
+    });
+
+    row.addEventListener("dragover", (e) => {
+      if (!row.classList.contains("dragging")) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        row.classList.add("drag-over");
+      }
+    });
+
+    row.addEventListener("dragleave", () => {
+      row.classList.remove("drag-over");
+    });
+
+    row.addEventListener("drop", (e) => {
+      e.preventDefault();
+      row.classList.remove("drag-over");
+      const fromIdx = parseInt(e.dataTransfer.getData("text/plain"), 10);
+      const toIdx = Array.from(modalRows.children).indexOf(row);
+      if (fromIdx !== toIdx && !isNaN(fromIdx)) {
+        const fromRow = modalRows.children[fromIdx];
+        if (toIdx < fromIdx) {
+          modalRows.insertBefore(fromRow, row);
+        } else {
+          modalRows.insertBefore(fromRow, row.nextSibling);
+        }
+      }
+    });
+
+    modalRows.appendChild(row);
+  }
+
+  function populateProviderDropdown(customDropdown) {
+    const trigger = customDropdown.querySelector(".custom-dropdown-trigger");
+    const panel = customDropdown.querySelector(".custom-dropdown-panel");
+    const hiddenSelect = customDropdown.querySelector(".provider-select-hidden");
+
+    return chrome.storage.local.get("apiKeysVault").then(result => {
+      const vault = result.apiKeysVault || [];
+      const providerGroups = {};
+
+      vault.forEach(item => {
+        const key = item.provider + "_api";
+        if (!providerGroups[key]) {
+          providerGroups[key] = { provider: item.provider, keys: [] };
+        }
+        providerGroups[key].keys.push(item);
+      });
+
+      panel.innerHTML = "";
+      hiddenSelect.innerHTML = '<option value="">-- Select Provider --</option>';
+
+      const entries = Object.values(providerGroups);
+
+      if (entries.length === 0) {
+        panel.innerHTML = '<div class="dropdown-option" style="color:#52525b;cursor:default">No keys in vault</div>';
+        return;
+      }
+
+      entries.forEach(group => {
+        const vKey = group.provider + "_api";
+
+        const opt = document.createElement("option");
+        opt.value = vKey;
+        opt.textContent = providerLabel(vKey);
+        hiddenSelect.appendChild(opt);
+
+        const optDiv = document.createElement("div");
+        optDiv.className = "dropdown-option";
+        optDiv.dataset.value = vKey;
+
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = providerLabel(vKey);
+
+        const dotsSpan = document.createElement("span");
+        dotsSpan.className = "status-dots";
+
+        group.keys.forEach(k => {
+          const dot = document.createElement("span");
+          dot.className = "dot";
+          if (k.enabled === false) {
+            dot.classList.add("dot-disabled");
+          } else if (k.status === "WORKING" || !k.status) {
+            dot.classList.add("dot-working");
+          } else if (k.status === "RATE_LIMITED") {
+            dot.classList.add("dot-limited");
+          } else {
+            dot.classList.add("dot-expired");
+          }
+          dotsSpan.appendChild(dot);
+        });
+
+        optDiv.appendChild(nameSpan);
+        optDiv.appendChild(dotsSpan);
+
+        optDiv.addEventListener("click", () => {
+          hiddenSelect.value = vKey;
+          updateTriggerFromHidden(trigger, hiddenSelect);
+          panel.classList.add("hidden");
+          trigger.classList.remove("open");
+
+          const modelSelect = customDropdown.closest(".modal-row").querySelector(".model-select");
+          modelSelect.innerHTML = '<option value="">Loading...</option>';
+          populateModelOptions(modelSelect, vKey, null);
+        });
+
+        panel.appendChild(optDiv);
+      });
+
+      setupDropdownToggle(customDropdown);
+    });
+  }
+
+  function updateTriggerFromHidden(trigger, hiddenSelect) {
+    const selectedText = trigger.querySelector(".selected-text");
+    const selectedOpt = hiddenSelect.options[hiddenSelect.selectedIndex];
+    if (selectedOpt && selectedOpt.value) {
+      const panel = trigger.parentElement.querySelector(".custom-dropdown-panel");
+      const optionDivs = panel.querySelectorAll(".dropdown-option");
+      optionDivs.forEach(d => d.classList.toggle("selected", d.dataset.value === selectedOpt.value));
+
+      selectedText.innerHTML = "";
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = selectedOpt.textContent;
+      nameSpan.style.flexShrink = "0";
+      selectedText.appendChild(nameSpan);
+
+      const dotsClone = panel.querySelector(`.dropdown-option[data-value="${selectedOpt.value}"] .status-dots`);
+      if (dotsClone) {
+        const copy = dotsClone.cloneNode(true);
+        copy.style.flexShrink = "0";
+        selectedText.appendChild(copy);
+      }
+    } else {
+      selectedText.textContent = "-- Select Provider --";
+    }
+  }
+
+  function setupDropdownToggle(customDropdown) {
+    const trigger = customDropdown.querySelector(".custom-dropdown-trigger");
+    const panel = customDropdown.querySelector(".custom-dropdown-panel");
+
+    trigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const isOpen = !panel.classList.contains("hidden");
+      document.querySelectorAll(".custom-dropdown-panel:not(.hidden)").forEach(p => {
+        if (p !== panel) {
+          p.classList.add("hidden");
+          p.parentElement.querySelector(".custom-dropdown-trigger").classList.remove("open");
+        }
+      });
+      panel.classList.toggle("hidden");
+      trigger.classList.toggle("open");
+    });
+  }
+
+  document.addEventListener("click", () => {
+    document.querySelectorAll(".custom-dropdown-panel:not(.hidden)").forEach(p => {
+      p.classList.add("hidden");
+      p.parentElement.querySelector(".custom-dropdown-trigger").classList.remove("open");
+    });
+  });
+
+  async function populateModelOptions(selectEl, virtualProvider, selectedModel) {
+    if (!virtualProvider) {
+      selectEl.innerHTML = '<option value="">Select a provider first</option>';
+      return;
+    }
+
+    const [provider, type] = virtualProvider.split("_");
+    const res = await chrome.storage.local.get(["apiKeysVault", "customEndpoint"]);
+    const vault = res.apiKeysVault || [];
+
+    const keyEntry = vault.find(k =>
+      k.provider === provider &&
+      k.enabled !== false &&
+      k.status === "WORKING"
+    );
+
+    if (!keyEntry) {
+      selectEl.innerHTML = '<option value="">No working key for this provider</option>';
+      return;
+    }
+
+    const decryptedKey = keyEntry.key ? decrypt(keyEntry.key, vaultSalt) : "";
+    const models = await fetchModels(decryptedKey, provider, res.customEndpoint || "");
+
+    const relevantIds = getRelevantModels(activeCategory, models);
+    const recommendations = getModelRecommendations(activeCategory, models);
+
+    const sorted = [...models].sort((a, b) => {
+      const aRel = relevantIds.has(a.id);
+      const bRel = relevantIds.has(b.id);
+      if (aRel && !bRel) return -1;
+      if (!aRel && bRel) return 1;
+      return 0;
+    });
+
+    selectEl.innerHTML = '<option value="">-- Select Model --</option>';
+    sorted.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m.id;
+      const ctx = formatTokenLimit(m.inputTokenLimit);
+      let label = ctx ? `${m.name} [${ctx} ctx]` : m.name;
+      const isRec = recommendations.includes(m.id);
+      const isRel = relevantIds.has(m.id);
+      if (isRel && !isRec) label += " [related]";
+      if (isRec) label += " [recommended]";
+      if (m.thinking) label += " [deep-think]";
+      opt.textContent = label;
+      selectEl.appendChild(opt);
+    });
+
+    if (selectedModel && models.some(m => m.id === selectedModel)) {
+      selectEl.value = selectedModel;
+    }
+  }
+
+  async function saveCategoryModels() {
+    const res = await chrome.storage.local.get("categoryModels");
+    const all = res.categoryModels || {};
+
+    const chain = [];
+    modalRows.querySelectorAll(".modal-row").forEach(row => {
+      const hiddenSelect = row.querySelector(".provider-select-hidden");
+      const modelSelect = row.querySelector(".model-select");
+      if (hiddenSelect && hiddenSelect.value && modelSelect && modelSelect.value) {
+        chain.push({ provider: hiddenSelect.value, model: modelSelect.value });
+      }
+    });
+
+    all[activeCategory] = chain;
+    await chrome.storage.local.set({ categoryModels: all });
+  }
+
+  modalAddRow.addEventListener("click", () => {
+    addModalRow(null, null);
+  });
+
+  modalDone.addEventListener("click", async () => {
+    await saveCategoryModels();
+    closeModal();
+    initCategoryViews();
+  });
+
+  modalClose.addEventListener("click", closeModal);
+
+  modalEl.addEventListener("click", (e) => {
+    if (e.target === modalEl) closeModal();
+  });
 
   function save(key, value) {
     chrome.storage.local.set({ [key]: value });

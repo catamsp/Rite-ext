@@ -1,6 +1,16 @@
 (function() {
   let debounceTimer = null;
 
+  function showFriendlyError(msg) {
+    if (msg.includes("Vault check failed") || msg.includes("No enabled")) {
+      showToast("No API key found. Open Rite settings to add one.");
+    } else if (msg.includes("All enabled") && msg.includes("failed")) {
+      showToast("AI request failed. Check your API key in Rite settings.");
+    } else {
+      showToast("Error: " + msg);
+    }
+  }
+
   document.addEventListener("input", handleInput, true);
   document.addEventListener("beforeinput", handleInput, true);
 
@@ -89,14 +99,14 @@
         text: cleanText
       });
       if (response.error) {
-        showToast("Error: " + response.error);
+        showFriendlyError(response.error);
         return;
       }
       setElementText(el, applyMode(cleanText, response.result, mode));
       showToast("Done");
     } catch (err) {
       if (err.message.includes("context invalidated")) return;
-      showToast("Failed: " + err.message);
+      showFriendlyError(err.message);
     }
   }
 
@@ -114,7 +124,7 @@
             : command.prompt
         });
         if (response.error) {
-          showToast("Error: " + response.error);
+          showFriendlyError(response.error);
           return;
         }
         setElementText(el, response.result);
@@ -130,7 +140,7 @@
             : command.prompt
         });
         if (response.error) {
-          showToast("Error: " + response.error);
+          showFriendlyError(response.error);
           return;
         }
         setElementText(el, response.result);
@@ -138,7 +148,7 @@
       showToast("Done");
     } catch (err) {
       if (err.message.includes("context invalidated")) return;
-      showToast("Failed: " + err.message);
+      showFriendlyError(err.message);
     }
   }
 
@@ -170,14 +180,14 @@
         text: selectedText
       });
       if (response.error) {
-        showToast("Error: " + response.error);
+        showFriendlyError(response.error);
         return;
       }
       await navigator.clipboard.writeText(response.result);
       showToast("Copied to clipboard");
     } catch (err) {
       if (err.message.includes("context invalidated")) return;
-      showToast("Failed: " + err.message);
+      showFriendlyError(err.message);
     }
   }
 
@@ -247,14 +257,14 @@
               text: cleanText
             });
             if (response.error) {
-              showToast("Error: " + response.error);
+              showFriendlyError(response.error);
               return;
             }
             await navigator.clipboard.writeText(response.result);
             showToast("Copied to clipboard");
           } catch (err) {
             if (err.message.includes("context invalidated")) return;
-            showToast("Failed: " + err.message);
+            showFriendlyError(err.message);
           }
         }
         overlay.remove();

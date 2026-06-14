@@ -49,29 +49,23 @@
         </div>
 
         <h2 style="margin-top: 48px;">Active Model Settings</h2>
-        <div class="section">
-          <label class="label">Active Provider</label>
-          <select id="provider" class="select"></select>
-        </div>
+        <p class="description">Configure per-category provider and model fallback chains. Each category can have multiple provider+model pairs — if the first pair fails, the next is tried.</p>
 
-        <div id="dynamic-model-sections">
-          <div class="section">
-            <label class="label">Text & Grammar Model</label>
-            <select id="model-text" class="select dynamic-model-select"></select>
-          </div>
-          <div class="section">
-            <label class="label">Vision & Screenshot Model</label>
-            <select id="model-vision" class="select dynamic-model-select"></select>
-          </div>
-          <div class="section">
-            <label class="label">Coding & Logic Model</label>
-            <select id="model-coding" class="select dynamic-model-select"></select>
-          </div>
-        </div>
+        <div id="category-container"></div>
 
-        <div id="custom-section" class="section hidden">
-          <label class="label">Endpoint</label>
-          <input type="text" id="custom-endpoint" class="input" placeholder="https://api.example.com/v1">
+        <div id="model-modal" class="modal-overlay hidden">
+          <div class="modal">
+            <div class="modal-header">
+              <h3 id="modal-title" class="modal-title"></h3>
+              <button id="modal-close" class="modal-close">&times;</button>
+            </div>
+            <p class="modal-desc">Add provider and model pairs. The order determines the fallback chain — first row is tried first.</p>
+            <div id="modal-rows" class="modal-rows"></div>
+            <button id="modal-add-row" class="modal-add-btn">+ Add Fallback</button>
+            <div class="modal-footer">
+              <button id="modal-done" class="btn primary">Done</button>
+            </div>
+          </div>
         </div>
 
         <div class="section">
@@ -155,6 +149,7 @@
   </div>
   <script src="lib/utils.js"></script>
   <script src="lib/api-clients.js"></script>
+  <script src="lib/models.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

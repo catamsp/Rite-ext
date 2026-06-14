@@ -66,10 +66,9 @@ chrome.commands.onCommand.addListener((command) => {
 
 async function handleAIGenerate(msg) {
   const settings = await chrome.storage.local.get([
-    "provider", "customEndpoint", "temperature", "apiKeysVault", "vaultSalt", "selectedModels"
+    "temperature", "apiKeysVault", "vaultSalt", "categoryModels", "customEndpoint"
   ]);
 
-  // Self-heal missing salt
   let salt = settings.vaultSalt;
   if (!salt) {
     salt = Array.from(crypto.getRandomValues(new Uint8Array(32)))
@@ -77,98 +76,104 @@ async function handleAIGenerate(msg) {
     await chrome.storage.local.set({ vaultSalt: salt });
   }
 
-  let virtualProvider = settings.provider || "gemini_api";
-  if (!virtualProvider.includes('_')) virtualProvider += "_api";
-
-  const [provider, type] = virtualProvider.split('_');
-  const isPublicSelection = (type === 'public');
   const temp = settings.temperature ?? 0.5;
   const vault = settings.apiKeysVault || [];
-  const selectedModels = settings.selectedModels?.[virtualProvider] || {};
-  
-  let model = selectedModels.text;
-  if (msg.image || msg.prompt.includes("screenshot")) {
-    model = selectedModels.vision || model;
-  } else if (msg.prompt.toLowerCase().includes("code")) {
-    model = selectedModels.coding || model;
+  const categoryModels = settings.categoryModels || {};
+  const customEndpoint = settings.customEndpoint || "";
+
+  let categoryKey = "text";
+  if (msg.image) {
+    categoryKey = "text";
   }
 
-  const keysToTry = vault.filter(k => 
-    k.provider === provider && 
-    k.enabled !== false &&
-    (isPublicSelection ? k.id.startsWith("public-") : !k.id.startsWith("public-"))
-  );
-
-  if (keysToTry.length === 0) {
-    throw new Error(`Vault check failed: No enabled ${isPublicSelection ? 'Public' : 'API'} keys found for ${provider}.`);
+  const chain = categoryModels[categoryKey];
+  if (!chain || chain.length === 0) {
+    throw new Error(`No model configured for "${categoryKey}" category. Open Rite settings to configure one.`);
   }
 
   let lastError = null;
 
-  for (const entry of keysToTry) {
-    if (entry.status === "EXPIRED" || entry.status === "RATE_LIMITED") continue;
+  for (const entry of chain) {
+    const [provider, type] = entry.provider.split('_');
+    if (!provider) continue;
 
-    const apiKey = entry.key ? decrypt(entry.key, salt) : "";
-    try {
-      let result;
-      if (provider === "gemini") {
-        const activeModel = model || "gemini-1.5-flash";
-        result = (msg.image || msg.prompt.includes("screenshot"))
-          ? await geminiGenerateWithImage(msg.prompt, msg.image, apiKey, activeModel, temp)
-          : await geminiGenerate(msg.prompt, msg.text, apiKey, activeModel, temp, msg.screenContext, msg.systemPromptOverride);
-      } else {
-        let endpoint = "";
-        if (provider === "groq") endpoint = "https://api.groq.com/openai/v1";
-        else if (provider === "cerebras") endpoint = "https://api.cerebras.ai/v1";
-        else if (provider === "openai") endpoint = "https://api.openai.com/v1";
-        else if (provider === "openrouter") endpoint = "https://openrouter.ai/api/v1";
-        else if (provider === "mistral") endpoint = "https://api.mistral.ai/v1";
-        else if (provider === "github") endpoint = "https://models.inference.ai.azure.com";
-        else if (provider === "nvidia") endpoint = "https://integrate.api.nvidia.com/v1";
-        else if (provider === "huggingface") endpoint = "https://api-inference.huggingface.co/v1";
-        else if (provider === "cohere") endpoint = "https://api.cohere.ai/v1";
-        else if (provider === "zhipu") endpoint = "https://open.bigmodel.cn/api/paas/v4";
-        else if (provider === "opencodezen") endpoint = "https://api.opencodezen.com/v1";
-        else if (provider === "ollama") endpoint = "https://api.ollama.com/v1";
-        else if (provider === "pollinations") endpoint = "https://text.pollinations.ai/openai";
-        else if (provider === "kilo") endpoint = "https://api.kilo.ai/api/gateway";
-        else if (provider === "llm7") endpoint = "https://api.llm7.com/v1";
-        else if (provider === "ovh") endpoint = "https://api.ovh.com/v1";
-        else endpoint = settings.customEndpoint || "";
+    const keysToTry = vault.filter(k =>
+      k.provider === provider &&
+      k.enabled !== false &&
+      k.status !== "EXPIRED" &&
+      k.status !== "RATE_LIMITED"
+    );
 
-        if (!endpoint) throw new Error("Connection failed: No API endpoint configured.");
-        
-        // Better defaults for different providers
-        let defaultModel = "gpt-3.5-turbo";
-        if (provider === "groq") defaultModel = "llama-3.3-70b-versatile";
-        else if (provider === "kilo") defaultModel = "kilocode/kilo/auto";
-        else if (provider === "pollinations") defaultModel = "openai";
+    if (keysToTry.length === 0) {
+      lastError = new Error(`No working API keys for ${provider}`);
+      continue;
+    }
 
-        const activeModel = model || defaultModel;
-        
-        result = (msg.image || msg.prompt.includes("screenshot"))
-          ? await openaiCompatibleGenerateWithImage(msg.prompt, msg.image, apiKey, activeModel, temp, endpoint)
-          : await openaiCompatibleGenerate(msg.prompt, msg.text, apiKey, activeModel, temp, endpoint, msg.screenContext, msg.systemPromptOverride);
+    for (const keyEntry of keysToTry) {
+      const apiKey = keyEntry.key ? decrypt(keyEntry.key, salt) : "";
+      let retries = 0;
+      const maxRetries = 2;
+
+      while (retries <= maxRetries) {
+        try {
+          let result;
+          const activeModel = entry.model || "gemini-1.5-flash";
+
+          if (provider === "gemini") {
+            result = (msg.image || msg.prompt.includes("screenshot"))
+              ? await geminiGenerateWithImage(msg.prompt, msg.image, apiKey, activeModel, temp)
+              : await geminiGenerate(msg.prompt, msg.text, apiKey, activeModel, temp, msg.screenContext, msg.systemPromptOverride);
+          } else {
+            let endpoint = "";
+            if (provider === "groq") endpoint = "https://api.groq.com/openai/v1";
+            else if (provider === "cerebras") endpoint = "https://api.cerebras.ai/v1";
+            else if (provider === "openai") endpoint = "https://api.openai.com/v1";
+            else if (provider === "openrouter") endpoint = "https://openrouter.ai/api/v1";
+            else if (provider === "mistral") endpoint = "https://api.mistral.ai/v1";
+            else if (provider === "github") endpoint = "https://models.inference.ai.azure.com";
+            else if (provider === "nvidia") endpoint = "https://integrate.api.nvidia.com/v1";
+            else if (provider === "huggingface") endpoint = "https://api-inference.huggingface.co/v1";
+            else if (provider === "cohere") endpoint = "https://api.cohere.ai/v1";
+            else if (provider === "zhipu") endpoint = "https://open.bigmodel.cn/api/paas/v4";
+            else if (provider === "opencodezen") endpoint = "https://api.opencodezen.com/v1";
+            else if (provider === "ollama") endpoint = "https://api.ollama.com/v1";
+            else endpoint = customEndpoint;
+
+            if (!endpoint) {
+              lastError = new Error("No API endpoint configured for " + provider);
+              break;
+            }
+
+            result = (msg.image || msg.prompt.includes("screenshot"))
+              ? await openaiCompatibleGenerateWithImage(msg.prompt, msg.image, apiKey, activeModel, temp, endpoint)
+              : await openaiCompatibleGenerate(msg.prompt, msg.text, apiKey, activeModel, temp, endpoint, msg.screenContext, msg.systemPromptOverride);
+          }
+
+          if (keyEntry.status !== "WORKING") updateKeyStatus(keyEntry.id, "WORKING");
+          return result;
+
+        } catch (e) {
+          lastError = e;
+          if (e.message === "RATE_LIMIT") {
+            retries++;
+            if (retries <= maxRetries) {
+              await new Promise(r => setTimeout(r, 2000 * retries));
+              continue;
+            }
+            updateKeyStatus(keyEntry.id, "RATE_LIMITED");
+            break;
+          }
+          if (e.message === "AUTH_ERROR") {
+            updateKeyStatus(keyEntry.id, "EXPIRED");
+            break;
+          }
+          break;
+        }
       }
-      
-      if (entry.status !== "WORKING") updateKeyStatus(entry.id, "WORKING");
-      return result;
-
-    } catch (e) {
-      lastError = e;
-      if (e.message === "RATE_LIMIT") {
-        updateKeyStatus(entry.id, "RATE_LIMITED");
-        continue;
-      }
-      if (e.message === "AUTH_ERROR") {
-        updateKeyStatus(entry.id, "EXPIRED");
-        continue;
-      }
-      throw e;
     }
   }
 
-  throw new Error(`All enabled ${provider} keys failed. Last error: ${lastError?.message || 'Unknown'}`);
+  throw new Error(`All configured models failed. Last error: ${lastError?.message || 'Unknown'}`);
 }
 
 async function updateKeyStatus(id, status) {

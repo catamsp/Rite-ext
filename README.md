@@ -16,14 +16,14 @@
 3. Enable **Developer mode** (top right).
 4. Click **Load unpacked** and select the folder containing these files.
 
-## ⌨️ How to Use
+## How to Use
 - **Replace:** `Your text ?fix` -> Swaps text with AI correction.
 - **Append:** `Note !sum` -> Adds summary below your note.
 - **Prepend:** `Message +formal` -> Adds professional rewrite above.
 - **Quick Input:** Press `Ctrl+Shift+F` to open the overlay.
 
-## 🔒 Security
+## Security
 Rite uses a **dynamic per-user encryption salt** generated on installation. Your API keys are scrambled locally and are never sent to any server except the official AI providers you configure.
 
 ---
-Built with ❤️ for a cleaner writing experience.
+Built for a cleaner writing experience.
